@@ -35,7 +35,7 @@ spring:
         spring:
           json:
             trusted:
-              packages: achlaq.co.transactionreconengine.dto,achlaq.co.transactionreconengine.ledger.dto
+              packages: achlaq.co.transactionreconengine.core.dto,achlaq.co.transactionreconengine.ledger.dto
     producer:
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
       properties:
@@ -61,7 +61,7 @@ spring:
   # Security configuration
   security:
     jwt:
-      secret: ${JWT_SECRET:supersecretkeythatyoushouldneverhardcodeinproductionbutusevaultinstead1234567890}
+      secret: ${JWT_SECRET:}
       expiration: 86400000 # 1 day
 
 management:
