@@ -5,7 +5,7 @@ spring:
     name: transaction-recon-engine
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/aegis_db
+    url: jdbc:postgresql://localhost:5433/aegis_db
     username: postgres
     password: postgres
 
