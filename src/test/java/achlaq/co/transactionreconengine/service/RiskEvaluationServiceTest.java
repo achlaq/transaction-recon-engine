@@ -6,6 +6,7 @@ import achlaq.co.transactionreconengine.core.dto.TransactionEvent;
 import achlaq.co.transactionreconengine.risk.service.RiskEvaluationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -25,6 +26,7 @@ class RiskEvaluationServiceTest {
                 new RiskRule(new BigDecimal("999999"), "MEDIUM", "REVIEW_NEEDED", "Suspicious Medium Value")
         ));
         riskEvaluationService = new RiskEvaluationService(config);
+        ReflectionTestUtils.setField(riskEvaluationService, "baseCurrency", "IDR");
     }
 
     @Test

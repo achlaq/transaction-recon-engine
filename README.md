@@ -55,12 +55,19 @@ Once the application is running, the Swagger UI is available at:
 
 ## End-to-End Testing Guide
 
-Here is a quick guide to test the complete flow (Transaction -> Ledger -> Reconciliation).
+Here is a quick guide to test the complete flow (Auth -> Transaction -> Outbox -> Ledger -> Reconciliation).
+
+### 0. Obtain a JWT Bearer Token
+```bash
+TOKEN=$(curl -s -X POST "http://localhost:7654/api/v1/auth/token?username=demo-user" | sed -E 's/.*"token":"([^"]+)".*/\1/')
+echo "$TOKEN"
+```
 
 ### 1. Submit a Transaction
 Send a transaction request. The target account `CASH` is pre-seeded by Flyway.
 ```bash
 curl -X POST http://localhost:7654/api/v1/transactions \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "requestId": "trx-demo-001",
@@ -72,27 +79,31 @@ curl -X POST http://localhost:7654/api/v1/transactions \
 ```
 
 ### 2. Verify Reconciliation Results
-Because the transaction is marked as SUCCESS, the engine automatically creates ledger entries and an external snapshot, then runs reconciliation. Check the result:
+Once `OutboxRelayService` relays the event to Kafka (`ledger-events`) and `LedgerEventListener` posts the double-entry journal, reconciliation automatically resolves to `MATCHED`. Wait ~2 seconds and check:
 ```bash
-curl "http://localhost:7654/api/v1/recon/results?status=MATCHED"
+curl -H "Authorization: Bearer $TOKEN" \
+  "http://localhost:7654/api/v1/recon/results?status=MATCHED"
 ```
 You should see a JSON array containing the matched result for `trx-demo-001`.
 
 ### 3. Generate End-of-Day (EOD) Settlement Report
 The EOD Settlement job runs automatically every day at 23:59. To manually trigger it and generate a CSV report of today's settled transactions, run:
 ```bash
-curl -X POST http://localhost:7654/api/v1/recon/settlement/trigger
+curl -X POST http://localhost:7654/api/v1/recon/settlement/trigger \
+  -H "Authorization: Bearer $TOKEN"
 ```
 Check the root folder of your project for the generated `.csv` file.
 
 ### 4. Test Security Constraints (Blacklist & Rate Limiting)
 Add a user to the blacklist:
 ```bash
-curl -X POST http://localhost:7654/api/v1/blacklist/9999
+curl -X POST http://localhost:7654/api/v1/blacklist/9999 \
+  -H "Authorization: Bearer $TOKEN"
 ```
 Attempt a transaction with that user:
 ```bash
 curl -X POST http://localhost:7654/api/v1/transactions \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "requestId": "trx-fraud-001",
@@ -114,8 +125,9 @@ The project includes integration tests that spin up temporary Docker containers 
 
 ## Project Structure Highlights
 
-* `/service`: Contains the core business logic (`TransactionProcessor`, `RiskEvaluationService`, `RateLimitService`, `AuditService`).
-* `/ledger`: An independent module handling double-entry accounting, listening to Kafka events to post journals.
-* `/recon`: A module dedicated to comparing internal ledger records with external snapshots, and running scheduled EOD settlement jobs.
-* `/config`: Configurations for Kafka, Risk Rules, Redis Caching, and OpenAPI.
-* `db/migration`: Flyway SQL scripts for schema versioning and data seeding.
+* `/core`: Core transaction ingestion, `TransactionProcessor`, `OutboxRelayService` (`FOR UPDATE SKIP LOCKED`), `RateLimitService` (atomic Redis Lua), and `AnalyticService` (PostgreSQL CTE + Redis caching).
+* `/ledger`: Independent double-entry accounting module listening to Kafka `ledger-events` to post balanced Debit/Credit journals.
+* `/recon`: Automated reconciliation engine (`MATCHED`, `AMOUNT_MISMATCH`, `MISSING_LEDGER`, `MISSING_EXTERNAL`) and scheduled EOD settlement reporting.
+* `/audit` & `/risk`: Elasticsearch audit trail (with Kafka DLQ fallback), user blacklist management, and configurable currency/amount risk rules.
+* `/security` & `/config`: Stateless HS256 JWT authentication filter, Kafka retry/DLQ configuration, Redis caching, and OpenAPI/Swagger.
+* `db/migration`: Flyway SQL scripts (`V1` schema + COA seed, `V2` outbox + partial index, `V3` composite & covering performance indexes).

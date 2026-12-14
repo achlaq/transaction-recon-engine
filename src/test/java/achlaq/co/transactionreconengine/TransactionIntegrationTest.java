@@ -58,7 +58,7 @@ class TransactionIntegrationTest {
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
-        registry.add("spring.jpa.hibernate.ddl-auto", () -> "create-drop");
+        registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
 
         registry.add("spring.kafka.bootstrap-servers", kafka::getBootstrapServers);
 
@@ -83,7 +83,7 @@ class TransactionIntegrationTest {
         event.setUserId(1001L);
         event.setAmount(new BigDecimal("50000")); // Amount is below threshold, so it should be LOW risk
         event.setCurrency("IDR"); // Base currency
-        event.setTargetAccount("acct-991");
+        event.setTargetAccount("CASH");
 
         // Act: Send message to Kafka topic
         kafkaTemplate.send("trx-events", event.getRequestId(), event);
