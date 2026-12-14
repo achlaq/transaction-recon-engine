@@ -99,7 +99,16 @@ public class ReconciliationService {
     }
 
     public List<ReconResult> findByStatus(ReconStatus status) {
-        return reconResultRepository.findByStatus(status.name());
+        return reconResultRepository.findByStatus(status);
+    }
+
+    @Transactional
+    public void reconcileIfSnapshotExists(String sourceSystem, String referenceId) {
+        if (referenceId == null || referenceId.isBlank()) {
+            return;
+        }
+        snapshotRepository.findBySourceSystemAndReferenceId(sourceSystem, referenceId)
+                .ifPresent(snapshot -> reconcileSingle(sourceSystem, referenceId));
     }
 
     private BigDecimal totalJournalAmount(JournalHeader journal) {

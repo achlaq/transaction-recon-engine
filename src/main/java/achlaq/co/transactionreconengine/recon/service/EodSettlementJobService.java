@@ -1,10 +1,10 @@
 package achlaq.co.transactionreconengine.recon.service;
 
 import achlaq.co.transactionreconengine.recon.model.ReconResult;
+import achlaq.co.transactionreconengine.recon.model.ReconStatus;
 import achlaq.co.transactionreconengine.recon.repository.ReconResultRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,7 +21,6 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-@EnableScheduling
 public class EodSettlementJobService {
 
     private final ReconResultRepository reconResultRepository;
@@ -40,10 +39,10 @@ public class EodSettlementJobService {
         LocalDateTime endOfDay = today.plusDays(1).atStartOfDay();
 
         List<ReconResult> matchedResults = reconResultRepository
-                .findByMatchedAtBetweenAndStatus(startOfDay, endOfDay, "MATCHED");
-                
+                .findByMatchedAtBetweenAndStatus(startOfDay, endOfDay, ReconStatus.MATCHED);
+
         List<ReconResult> mismatchedResults = reconResultRepository
-                .findByMatchedAtBetweenAndStatus(startOfDay, endOfDay, "AMOUNT_MISMATCH");
+                .findByMatchedAtBetweenAndStatus(startOfDay, endOfDay, ReconStatus.AMOUNT_MISMATCH);
 
         int totalMatched = matchedResults.size();
         BigDecimal totalSettledAmount = matchedResults.stream()
